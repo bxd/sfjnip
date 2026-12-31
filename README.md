@@ -1,4 +1,4 @@
-# fluidsnip
+# sfjnip
 
 An application that lives in the system tray, or the menu bar on macOS, with no Dock
 icon. Clicking the icon opens a small panel beside it; clicking anywhere else, or
