@@ -1,0 +1,9 @@
+/bin/
+/.wails/
+/.workbuddy/
+/*.png
+*.miora
+/build/*-preview*.png
+/go.mod.bak
+/trace.jsonl
+.DS_Store

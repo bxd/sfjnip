@@ -1,0 +1,310 @@
+# github.com/charmbracelet/x/ansi v0.11.4
+## explicit; go 1.24.2
+github.com/charmbracelet/x/ansi
+github.com/charmbracelet/x/ansi/parser
+# github.com/clipperhouse/displaywidth v0.7.0
+## explicit; go 1.18
+github.com/clipperhouse/displaywidth
+# github.com/clipperhouse/stringish v0.1.1
+## explicit; go 1.18
+github.com/clipperhouse/stringish
+# github.com/clipperhouse/uax29/v2 v2.4.0
+## explicit; go 1.18
+github.com/clipperhouse/uax29/v2/graphemes
+github.com/clipperhouse/uax29/v2/internal/iterators
+# github.com/coder/websocket v1.8.14
+## explicit; go 1.23
+github.com/coder/websocket
+github.com/coder/websocket/internal/bpool
+github.com/coder/websocket/internal/errd
+github.com/coder/websocket/internal/util
+github.com/coder/websocket/internal/wsjs
+# github.com/ebitengine/gomobile v0.0.0-20260820040257-d11f821a26a6
+## explicit; go 1.25.0
+github.com/ebitengine/gomobile/app
+github.com/ebitengine/gomobile/app/internal/callfn
+github.com/ebitengine/gomobile/event/key
+github.com/ebitengine/gomobile/event/lifecycle
+github.com/ebitengine/gomobile/event/paint
+github.com/ebitengine/gomobile/event/size
+github.com/ebitengine/gomobile/event/touch
+github.com/ebitengine/gomobile/geom
+github.com/ebitengine/gomobile/gl
+github.com/ebitengine/gomobile/internal/mobileinit
+# github.com/ebitengine/hideconsole v1.0.0
+## explicit; go 1.18
+github.com/ebitengine/hideconsole
+# github.com/ebitengine/purego v0.11.3
+## explicit; go 1.25.0
+github.com/ebitengine/purego
+github.com/ebitengine/purego/cstrings
+github.com/ebitengine/purego/internal/cgo
+github.com/ebitengine/purego/internal/fakecgo
+github.com/ebitengine/purego/internal/strings
+github.com/ebitengine/purego/objc
+# github.com/go-ole/go-ole v1.3.0
+## explicit; go 1.12
+github.com/go-ole/go-ole
+# github.com/godbus/dbus/v5 v5.2.2
+## explicit; go 1.20
+github.com/godbus/dbus/v5
+github.com/godbus/dbus/v5/introspect
+github.com/godbus/dbus/v5/prop
+# github.com/google/jsonschema-go v0.4.3
+## explicit; go 1.23.0
+github.com/google/jsonschema-go/jsonschema
+# github.com/lucasb-eyer/go-colorful v1.3.0
+## explicit; go 1.12
+github.com/lucasb-eyer/go-colorful
+# github.com/mattn/go-runewidth v0.0.19
+## explicit; go 1.20
+github.com/mattn/go-runewidth
+# github.com/modelcontextprotocol/go-sdk v1.6.1
+## explicit; go 1.25.0
+github.com/modelcontextprotocol/go-sdk/auth
+github.com/modelcontextprotocol/go-sdk/internal/json
+github.com/modelcontextprotocol/go-sdk/internal/jsonrpc2
+github.com/modelcontextprotocol/go-sdk/internal/mcpgodebug
+github.com/modelcontextprotocol/go-sdk/internal/util
+github.com/modelcontextprotocol/go-sdk/internal/xcontext
+github.com/modelcontextprotocol/go-sdk/jsonrpc
+github.com/modelcontextprotocol/go-sdk/mcp
+github.com/modelcontextprotocol/go-sdk/oauthex
+# github.com/segmentio/asm v1.1.3
+## explicit; go 1.17
+github.com/segmentio/asm/ascii
+github.com/segmentio/asm/base64
+github.com/segmentio/asm/cpu
+github.com/segmentio/asm/cpu/arm
+github.com/segmentio/asm/cpu/arm64
+github.com/segmentio/asm/cpu/cpuid
+github.com/segmentio/asm/cpu/x86
+github.com/segmentio/asm/internal/unsafebytes
+github.com/segmentio/asm/keyset
+# github.com/segmentio/encoding v0.5.4
+## explicit; go 1.23
+github.com/segmentio/encoding/ascii
+github.com/segmentio/encoding/iso8601
+github.com/segmentio/encoding/json
+# github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef
+## explicit; go 1.17
+github.com/srwiley/rasterx
+# github.com/wailsapp/wails/v3 v3.3.0-nightly.20261231
+## explicit; go 1.26.0
+github.com/wailsapp/wails/v3/internal/assetserver
+github.com/wailsapp/wails/v3/internal/assetserver/bundledassets
+github.com/wailsapp/wails/v3/internal/assetserver/webview
+github.com/wailsapp/wails/v3/internal/browser
+github.com/wailsapp/wails/v3/internal/buildguard
+github.com/wailsapp/wails/v3/internal/capabilities
+github.com/wailsapp/wails/v3/internal/dbus/menu
+github.com/wailsapp/wails/v3/internal/dbus/notifier
+github.com/wailsapp/wails/v3/internal/debounce
+github.com/wailsapp/wails/v3/internal/debug
+github.com/wailsapp/wails/v3/internal/devrun
+github.com/wailsapp/wails/v3/internal/devruntime
+github.com/wailsapp/wails/v3/internal/devstate
+github.com/wailsapp/wails/v3/internal/features
+github.com/wailsapp/wails/v3/internal/fileexplorer
+github.com/wailsapp/wails/v3/internal/fluidui/accessibility/atspi
+github.com/wailsapp/wails/v3/internal/fluidui/accessibility/macos
+github.com/wailsapp/wails/v3/internal/fluidui/accessibility/windows
+github.com/wailsapp/wails/v3/internal/fluidui/assets
+github.com/wailsapp/wails/v3/internal/fluidui/automation
+github.com/wailsapp/wails/v3/internal/fluidui/borealis
+github.com/wailsapp/wails/v3/internal/fluidui/dll
+github.com/wailsapp/wails/v3/internal/fluidui/gpu
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/inpututil
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/affine
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/atlas
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/buffered
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/builtinshader
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/clock
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/cocoa
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/color
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/colormode
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/colormshader
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/debug
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/exeicon
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/fbdev
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/file
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/glfw
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/graphics
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/graphicscommand
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/graphicsdevice
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/graphicsdriver
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/graphicsdriver/directx
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/graphicsdriver/metal
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/graphicsdriver/metal/ca
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/graphicsdriver/metal/mtl
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/graphicsdriver/opengl
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/graphicsdriver/opengl/gl
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/hook
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/hostinput
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/hostscroll
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/hosttouch
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/inputstate
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/legacyshader
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/mipmap
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/objcutil
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/packing
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/png
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/shader
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/shaderir
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/shaderir/glsl
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/shaderir/hlsl
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/shaderir/msl
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/thread
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/ui
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/windowsystem
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/internal/winver
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/text
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/text/internal/chunk
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/text/internal/oksvg
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/text/internal/textutil
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/textinput
+github.com/wailsapp/wails/v3/internal/fluidui/gpu/vector
+github.com/wailsapp/wails/v3/internal/fluidui/gpudraw
+github.com/wailsapp/wails/v3/internal/fluidui/gpudraw/windowshader
+github.com/wailsapp/wails/v3/internal/fluidui/hints
+github.com/wailsapp/wails/v3/internal/fluidui/internal/clipboard
+github.com/wailsapp/wails/v3/internal/fluidui/internal/damage
+github.com/wailsapp/wails/v3/internal/fluidui/internal/glyphmask
+github.com/wailsapp/wails/v3/internal/fluidui/internal/gpudevice
+github.com/wailsapp/wails/v3/internal/fluidui/internal/gputarget
+github.com/wailsapp/wails/v3/internal/fluidui/internal/windowpolicy
+github.com/wailsapp/wails/v3/internal/fluidui/nativelib
+github.com/wailsapp/wails/v3/internal/fluidui/paintcolor
+github.com/wailsapp/wails/v3/internal/fluidui/pdf
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/internal/arith
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/internal/bio
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/internal/errs
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/internal/generic
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/internal/halftone
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/internal/huffman
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/internal/input
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/internal/intmath
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/internal/mmr
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/internal/page
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/internal/probe
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/internal/refinement
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/internal/segment
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/internal/state
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jbig2/internal/symbol
+github.com/wailsapp/wails/v3/internal/fluidui/pdf/jpx
+github.com/wailsapp/wails/v3/internal/fluidui/reactive
+github.com/wailsapp/wails/v3/internal/fluidui/skinkit
+github.com/wailsapp/wails/v3/internal/fluidui/stage
+github.com/wailsapp/wails/v3/internal/fluidui/syntax
+github.com/wailsapp/wails/v3/internal/fluidui/syntaxscan
+github.com/wailsapp/wails/v3/internal/fluidui/systemprefs
+github.com/wailsapp/wails/v3/internal/fluidui/typesetting/bidi
+github.com/wailsapp/wails/v3/internal/fluidui/typesetting/di
+github.com/wailsapp/wails/v3/internal/fluidui/typesetting/font
+github.com/wailsapp/wails/v3/internal/fluidui/typesetting/font/cff
+github.com/wailsapp/wails/v3/internal/fluidui/typesetting/font/cff/interpreter
+github.com/wailsapp/wails/v3/internal/fluidui/typesetting/font/opentype
+github.com/wailsapp/wails/v3/internal/fluidui/typesetting/font/opentype/tables
+github.com/wailsapp/wails/v3/internal/fluidui/typesetting/fontscan
+github.com/wailsapp/wails/v3/internal/fluidui/typesetting/harfbuzz
+github.com/wailsapp/wails/v3/internal/fluidui/typesetting/internal/unicodedata
+github.com/wailsapp/wails/v3/internal/fluidui/typesetting/language
+github.com/wailsapp/wails/v3/internal/fluidui/typesetting/segmenter
+github.com/wailsapp/wails/v3/internal/fluidui/typesetting/shaping
+github.com/wailsapp/wails/v3/internal/fluidui/uihost
+github.com/wailsapp/wails/v3/internal/fluidui/viewtrace
+github.com/wailsapp/wails/v3/internal/fluidui/wailsui
+github.com/wailsapp/wails/v3/internal/git
+github.com/wailsapp/wails/v3/internal/go-common-file-dialog/cfd
+github.com/wailsapp/wails/v3/internal/gtk4lib
+github.com/wailsapp/wails/v3/internal/hash
+github.com/wailsapp/wails/v3/internal/lo
+github.com/wailsapp/wails/v3/internal/mailbox
+github.com/wailsapp/wails/v3/internal/objcblock
+github.com/wailsapp/wails/v3/internal/operatingsystem
+github.com/wailsapp/wails/v3/internal/optional
+github.com/wailsapp/wails/v3/internal/runtime
+github.com/wailsapp/wails/v3/internal/signal
+github.com/wailsapp/wails/v3/internal/sliceutil
+github.com/wailsapp/wails/v3/internal/tint
+github.com/wailsapp/wails/v3/internal/usernssandbox
+github.com/wailsapp/wails/v3/internal/userpaths
+github.com/wailsapp/wails/v3/internal/uuid
+github.com/wailsapp/wails/v3/internal/version
+github.com/wailsapp/wails/v3/internal/webview2/internal/w32
+github.com/wailsapp/wails/v3/internal/webview2/pkg/combridge
+github.com/wailsapp/wails/v3/internal/webview2/pkg/doublecall
+github.com/wailsapp/wails/v3/internal/webview2/pkg/edge
+github.com/wailsapp/wails/v3/internal/webview2/webviewloader
+github.com/wailsapp/wails/v3/pkg/application
+github.com/wailsapp/wails/v3/pkg/errs
+github.com/wailsapp/wails/v3/pkg/events
+github.com/wailsapp/wails/v3/pkg/fluidui
+github.com/wailsapp/wails/v3/pkg/fluidui/animations
+github.com/wailsapp/wails/v3/pkg/fluidui/flow
+github.com/wailsapp/wails/v3/pkg/fluidui/internal/tabshape
+github.com/wailsapp/wails/v3/pkg/fluidui/lucide
+github.com/wailsapp/wails/v3/pkg/fluidui/maps
+github.com/wailsapp/wails/v3/pkg/fluidui/media
+github.com/wailsapp/wails/v3/pkg/fluidui/skins
+github.com/wailsapp/wails/v3/pkg/fluidui/syntax
+github.com/wailsapp/wails/v3/pkg/fluidui/window
+github.com/wailsapp/wails/v3/pkg/icons
+github.com/wailsapp/wails/v3/pkg/mac
+github.com/wailsapp/wails/v3/pkg/updater
+github.com/wailsapp/wails/v3/pkg/w32
+# github.com/yosida95/uritemplate/v3 v3.0.2
+## explicit; go 1.14
+github.com/yosida95/uritemplate/v3
+# golang.org/x/image v0.45.0
+## explicit; go 1.25.0
+golang.org/x/image/ccitt
+golang.org/x/image/colornames
+golang.org/x/image/draw
+golang.org/x/image/font
+golang.org/x/image/font/gofont/goregular
+golang.org/x/image/font/opentype
+golang.org/x/image/font/sfnt
+golang.org/x/image/internal/safemath
+golang.org/x/image/math/f64
+golang.org/x/image/math/fixed
+golang.org/x/image/tiff
+golang.org/x/image/tiff/lzw
+golang.org/x/image/vector
+# golang.org/x/oauth2 v0.35.0
+## explicit; go 1.24.0
+golang.org/x/oauth2
+golang.org/x/oauth2/internal
+# golang.org/x/sync v0.23.0
+## explicit; go 1.26.0
+golang.org/x/sync/errgroup
+# golang.org/x/sys v0.48.0
+## explicit; go 1.26.0
+golang.org/x/sys/cpu
+golang.org/x/sys/plan9
+golang.org/x/sys/unix
+golang.org/x/sys/windows
+golang.org/x/sys/windows/registry
+# golang.org/x/term v0.46.0
+## explicit; go 1.26.0
+golang.org/x/term
+# golang.org/x/text v0.42.0
+## explicit; go 1.26.0
+golang.org/x/text/encoding
+golang.org/x/text/encoding/charmap
+golang.org/x/text/encoding/internal
+golang.org/x/text/encoding/internal/identifier
+golang.org/x/text/feature/plural
+golang.org/x/text/internal
+golang.org/x/text/internal/catmsg
+golang.org/x/text/internal/format
+golang.org/x/text/internal/language
+golang.org/x/text/internal/language/compact
+golang.org/x/text/internal/number
+golang.org/x/text/internal/stringset
+golang.org/x/text/internal/tag
+golang.org/x/text/language
+golang.org/x/text/message
+golang.org/x/text/message/catalog
+golang.org/x/text/transform
