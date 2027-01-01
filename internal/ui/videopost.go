@@ -554,18 +554,6 @@ func (s *videoPostUI) closeEditor() {
 	s.win.Hide()
 }
 
-// closeEditorIfTemp closes the editor after a successful save when the source
-// was this session's temporary recording, leaving disk-opened videos open.
-func (s *videoPostUI) closeEditorIfTemp(savedPath string) {
-	if s.res == nil || !s.res.Temp {
-		return
-	}
-	if s.res.Path == savedPath {
-		s.res.Path = "" // saved onto the source path: keep it
-	}
-	s.closeEditor()
-}
-
 // removeTempFile deletes a temporary file, retrying briefly while a just
 // killed ffmpeg process releases its handle.
 func removeTempFile(path string) {
@@ -1369,6 +1357,11 @@ func (s *videoPostUI) process(askPath bool) {
 			outPath, perr = s.ffmpegGIFIntervals(keeps, fps, width)
 			outExt = "gif"
 		}
+		if outPath != "" {
+			// Whatever stays behind — encode failure, a cancelled save dialog
+			// or a failed move — must not linger in the auto-save directory.
+			defer os.Remove(outPath)
+		}
 
 		application.InvokeSync(func() {
 			s.busy.Store(false)
@@ -1390,7 +1383,6 @@ func (s *videoPostUI) process(askPath bool) {
 					return
 				}
 				s.statusProp.Set("已保存：" + target)
-				s.closeEditorIfTemp(target)
 				return
 			}
 			dir := s.app.autoSaveDir()
@@ -1405,7 +1397,6 @@ func (s *videoPostUI) process(askPath bool) {
 				return
 			}
 			s.statusProp.Set("已保存：" + target)
-			s.closeEditorIfTemp(target)
 		})
 	}()
 }
@@ -1421,38 +1412,53 @@ func segPairs(keeps []seg) [][2]float64 {
 
 // ffmpegCopy trims a single interval without re-encoding (keyframe-aligned).
 func (s *videoPostUI) ffmpegCopy(k seg) (string, error) {
-	out, err := s.recordTempFile("mp4")
-	if err != nil {
-		return "", err
-	}
 	ff := s.app.ffmpegPath()
 	if ff == "" {
 		return "", fmt.Errorf("找不到 ffmpeg")
+	}
+	out, err := s.recordTempFile("mp4")
+	if err != nil {
+		return "", err
 	}
 	args := []string{"-y",
 		"-ss", fmt3(k.a), "-i", s.res.Path,
 		"-t", fmt3(k.b - k.a),
 		"-c", "copy", "-movflags", "+faststart", out}
-	return out, runFFmpegQuiet(ff, args)
+	if err := runFFmpegQuiet(ff, args); err != nil {
+		os.Remove(out)
+		return "", err
+	}
+	return out, nil
 }
 
 // ffmpegEncodeSegments re-encodes every kept interval and concatenates them.
 func (s *videoPostUI) ffmpegEncodeSegments(keeps []seg) (string, error) {
-	out, err := s.recordTempFile("mp4")
-	if err != nil {
-		return "", err
-	}
 	ff := s.app.ffmpegPath()
 	if ff == "" {
 		return "", fmt.Errorf("找不到 ffmpeg")
 	}
+	out, err := s.recordTempFile("mp4")
+	if err != nil {
+		return "", err
+	}
 	quality := []string{"-crf", strconv.Itoa(s.qualityCRF)}
-	var parts []string
+	var paths []string
+	var entries []string
+	cleanup := func() {
+		for _, p := range paths {
+			os.Remove(p)
+		}
+	}
+	defer func() {
+		cleanup()
+	}()
 	for _, k := range keeps {
 		p, err := s.recordTempFile("mp4")
 		if err != nil {
+			os.Remove(out)
 			return "", err
 		}
+		paths = append(paths, p)
 		args := []string{"-y",
 			"-ss", fmt3(k.a), "-i", s.res.Path,
 			"-t", fmt3(k.b - k.a),
@@ -1460,36 +1466,39 @@ func (s *videoPostUI) ffmpegEncodeSegments(keeps []seg) (string, error) {
 		args = append(args, quality...)
 		args = append(args, "-pix_fmt", "yuv420p", p)
 		if err := runFFmpegQuiet(ff, args); err != nil {
-			os.Remove(p)
+			os.Remove(out)
 			return "", err
 		}
-		parts = append(parts, "file '"+filepath.ToSlash(p)+"'")
+		entries = append(entries, "file '"+filepath.ToSlash(p)+"'")
 	}
 	list, err := s.recordTempFile("txt")
 	if err != nil {
-		return "", err
-	}
-	if err := os.WriteFile(list, []byte(strings.Join(parts, "\n")), 0o644); err != nil {
+		os.Remove(out)
 		return "", err
 	}
 	defer os.Remove(list)
-	for _, p := range parts {
-		os.Remove(strings.TrimPrefix(p, "file '"))
+	if err := os.WriteFile(list, []byte(strings.Join(entries, "\n")), 0o644); err != nil {
+		os.Remove(out)
+		return "", err
 	}
 	args := []string{"-y", "-f", "concat", "-safe", "0", "-i", list,
 		"-c", "copy", "-movflags", "+faststart", out}
-	return out, runFFmpegQuiet(ff, args)
+	if err := runFFmpegQuiet(ff, args); err != nil {
+		os.Remove(out)
+		return "", err
+	}
+	return out, nil
 }
 
 // ffmpegGIFIntervals converts the kept intervals into one optimized GIF.
 func (s *videoPostUI) ffmpegGIFIntervals(keeps []seg, fps, width int) (string, error) {
-	out, err := s.recordTempFile("gif")
-	if err != nil {
-		return "", err
-	}
 	ff := s.app.ffmpegPath()
 	if ff == "" {
 		return "", fmt.Errorf("找不到 ffmpeg")
+	}
+	out, err := s.recordTempFile("gif")
+	if err != nil {
+		return "", err
 	}
 	var conds []string
 	for _, k := range keeps {
@@ -1499,7 +1508,11 @@ func (s *videoPostUI) ffmpegGIFIntervals(keeps []seg, fps, width int) (string, e
 		"select=%s,setpts=N/FRAME_RATE/TB,fps=%d,scale=%d:-2:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse",
 		strings.Join(conds, "+"), fps, width)
 	args := []string{"-y", "-i", s.res.Path, "-vf", filter, "-loop", "0", out}
-	return out, runFFmpegQuiet(ff, args)
+	if err := runFFmpegQuiet(ff, args); err != nil {
+		os.Remove(out)
+		return "", err
+	}
+	return out, nil
 }
 
 // recordTempFile creates a unique in-progress output file inside the
