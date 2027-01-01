@@ -29,7 +29,7 @@ func (s *Session) run() {
 	s.done <- sessionEnd{result: res, err: err}
 }
 
-// captureFrames grabs frames until finish/cancel/auto-cap, feeding each frame
+// captureFrames grabs frames until finish/cancel, feeding each frame
 // to emit (non-blocking; a slow encoder drops frames to stay real-time) and
 // keeping in-memory copies for the fallback path.
 func (s *Session) captureFrames(emit func(Frame), keep bool, cancelled <-chan struct{}) (kept []Frame, frames int, duration float64, cancelledOut bool) {
@@ -38,15 +38,11 @@ func (s *Session) captureFrames(emit func(Frame), keep bool, cancelled <-chan st
 	tick := time.NewTicker(interval)
 	defer tick.Stop()
 
-	autoStop := time.After(time.Duration(s.params.MaxSeconds) * time.Second)
-
 	for {
 		select {
 		case <-cancelled:
 			return kept, frames, duration, true
 		case <-s.finishCh:
-			return kept, frames, duration, false
-		case <-autoStop:
 			return kept, frames, duration, false
 		case <-tick.C:
 		}
@@ -83,7 +79,7 @@ func (s *Session) encode() (res *Result, err error) {
 // With params.Audio and MP4 output, system audio (WASAPI loopback) is
 // captured through a named pipe and muxed as a second input.
 func (s *Session) encodeFFmpeg(cancelled <-chan struct{}) (*Result, error) {
-	out, err := tempFile(s.params.Format)
+	out, err := s.tempFile(s.params.Format)
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +193,7 @@ func (s *Session) encodeFFmpeg(cancelled <-chan struct{}) (*Result, error) {
 		return nil, errors.New("ffmpeg 未产出文件")
 	}
 	return &Result{
-		Path: out, Format: format,
+		Path: out, Format: format, Temp: true,
 		Width: s.params.Region.W, Height: s.params.Region.H,
 		Count: frames, Duration: duration,
 	}, nil
@@ -212,15 +208,11 @@ func (s *Session) streamFrames(w io.Writer, buf []byte, grabber capture.FrameGra
 	interval := time.Second / time.Duration(s.params.FPS)
 	tick := time.NewTicker(interval)
 	defer tick.Stop()
-	autoStop := time.After(time.Duration(s.params.MaxSeconds) * time.Second)
-
 	for {
 		select {
 		case <-cancelled:
 			return frames, duration, true, writeErr
 		case <-s.finishCh:
-			return frames, duration, false, writeErr
-		case <-autoStop:
 			return frames, duration, false, writeErr
 		case <-tick.C:
 		}
@@ -255,7 +247,7 @@ func (s *Session) encodeFallback(cancelled <-chan struct{}) (*Result, error) {
 		return nil, errors.New("没有捕获到任何帧")
 	}
 
-	out, err := tempFile("gif")
+	out, err := s.tempFile("gif")
 	if err != nil {
 		return nil, err
 	}
@@ -300,7 +292,7 @@ func (s *Session) encodeFallback(cancelled <-chan struct{}) (*Result, error) {
 
 	b := kept[0].Img.Bounds()
 	return &Result{
-		Path: out, Format: "gif",
+		Path: out, Format: "gif", Temp: true,
 		Width: b.Dx(), Height: b.Dy(),
 		Count: len(kept), Duration: duration,
 		Frames: kept,
@@ -406,8 +398,16 @@ func bgraOf(img *image.RGBA, w, h int) []byte {
 	return out
 }
 
-func tempFile(ext string) (string, error) {
-	dir := os.TempDir()
+// tempFile returns a unique in-progress output path inside the session's
+// cache directory (the configured auto-save directory), creating it first.
+func (s *Session) tempFile(ext string) (string, error) {
+	dir := s.params.CacheDir
+	if dir == "" {
+		dir = os.TempDir()
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
 	name := fmt.Sprintf("sfjnip-rec-%d-%d.%s", time.Now().UnixMilli(), rand.Intn(9999), ext)
 	return filepath.Join(dir, name), nil
 }

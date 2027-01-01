@@ -27,7 +27,6 @@ func TestSystemSettingsStartup(t *testing.T) {
 		status:      fluidui.NewProperty(""),
 		selected:    fluidui.NewProperty("系统"),
 		fpsProp:     fluidui.NewProperty("15"),
-		maxSecProp:  fluidui.NewProperty("60"),
 		formatProp:  fluidui.NewProperty("mp4"),
 		ffmpegProp:  fluidui.NewProperty(""),
 		dirProp:     fluidui.NewProperty(""),

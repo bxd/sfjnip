@@ -20,7 +20,6 @@ type AutoSaveConfig struct {
 type RecordConfig struct {
 	FPS        int    `json:"fps"`         // capture frame rate, 5..30
 	Format     string `json:"format"`      // preferred output: "mp4" or "gif"
-	MaxSeconds int    `json:"max_seconds"` // hard cap per recording
 	AutoPost   bool   `json:"auto_post"`   // open the trim/optimize window after recording
 	FFmpegPath string `json:"ffmpeg_path"` // override; empty = sidecar next to exe
 	Audio      bool   `json:"audio"`       // include system audio in MP4 recordings
@@ -86,7 +85,6 @@ func Default() Config {
 		Record: RecordConfig{
 			FPS:        15,
 			Format:     "mp4",
-			MaxSeconds: 60,
 			AutoPost:   true,
 			Audio:      true,
 		},
@@ -121,12 +119,6 @@ func (c *Config) Normalize() {
 	}
 	if c.Record.Format != "gif" {
 		c.Record.Format = "mp4"
-	}
-	if c.Record.MaxSeconds < 5 {
-		c.Record.MaxSeconds = def.Record.MaxSeconds
-	}
-	if c.Record.MaxSeconds > 300 {
-		c.Record.MaxSeconds = 300
 	}
 	if c.Clipboard.Max < 5 {
 		c.Clipboard.Max = def.Clipboard.Max

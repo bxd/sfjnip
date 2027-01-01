@@ -19,9 +19,9 @@ type Params struct {
 	Region     capture.Rect // physical desktop pixels
 	FPS        int          // 5..30
 	Format     string       // preferred output: "mp4" or "gif"
-	MaxSeconds int          // hard cap; capture stops automatically at the cap
 	FFmpeg     string       // resolved ffmpeg path; "" uses the GIF fallback
 	Audio      bool         // capture system audio into MP4 output (WASAPI loopback)
+	CacheDir   string       // directory for the in-progress output; "" uses the OS temp directory
 }
 
 // Progress is a snapshot of a running session.
@@ -36,7 +36,8 @@ type Frame struct {
 	Img    *image.RGBA
 }
 
-// Result describes a finished recording. Path is a unique temp file.
+// Result describes a finished recording. Path is a file in CacheDir (or the
+// OS temp directory when CacheDir was empty), ready to be moved or deleted.
 type Result struct {
 	Path      string
 	Format    string
@@ -45,6 +46,10 @@ type Result struct {
 	Count     int
 	Duration  float64
 	Cancelled bool
+	// Temp marks Path as this session's own in-progress recording, safe to
+	// delete once the user saves or discards it. Files opened from disk leave
+	// it false.
+	Temp bool
 	// Frames carries the in-memory recording of the GIF fallback path so the
 	// post-processing window can trim and re-encode without re-capturing.
 	// It is always nil for ffmpeg-produced files.
@@ -71,17 +76,14 @@ type sessionEnd struct {
 	err    error
 }
 
-// Start begins capturing. The session runs until Stop or Cancel, or until
-// MaxSeconds elapses (auto-stop, equivalent to Stop).
+// Start begins capturing. The session runs without a time limit until Stop
+// or Cancel.
 func Start(capturer capture.Capturer, p Params) (*Session, error) {
 	if p.Region.W <= 0 || p.Region.H <= 0 {
 		return nil, fmt.Errorf("录制区域无效")
 	}
 	if p.FPS < 5 || p.FPS > 30 {
 		return nil, fmt.Errorf("帧率超出范围: %d", p.FPS)
-	}
-	if p.MaxSeconds < 5 || p.MaxSeconds > 300 {
-		return nil, fmt.Errorf("时长上限超出范围: %d", p.MaxSeconds)
 	}
 	s := &Session{
 		params:   p,
@@ -102,8 +104,7 @@ func (s *Session) Progress() Progress {
 }
 
 // Stop finalizes the recording and returns the produced file. Closing
-// finishCh is what actually ends the capture loop; without it the loop only
-// stops at the auto cap, leaving Stop blocked until MaxSeconds elapses.
+// finishCh is what ends the capture loop.
 func (s *Session) Stop() (*Result, error) {
 	s.stopOnce.Do(func() { close(s.finishCh) })
 	end := <-s.done

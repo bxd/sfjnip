@@ -27,7 +27,6 @@ type settingsUI struct {
 
 	// Recording.
 	fpsProp    *fluidui.Property[string]
-	maxSecProp *fluidui.Property[string]
 	formatProp *fluidui.Property[string]
 	autoPost   bool
 	recAudio   bool
@@ -56,7 +55,6 @@ func (a *App) initSettings() error {
 		status:     fluidui.NewProperty(""),
 		selected:   fluidui.NewProperty(categories[0]),
 		fpsProp:    fluidui.NewProperty("15"),
-		maxSecProp: fluidui.NewProperty("60"),
 		formatProp: fluidui.NewProperty("mp4"),
 		autoPost:   true,
 		ffmpegProp: fluidui.NewProperty(""),
@@ -105,7 +103,6 @@ func (s *settingsUI) syncFromConfig() {
 		}
 	}
 	s.fpsProp.Set(strconv.Itoa(cfg.Record.FPS))
-	s.maxSecProp.Set(strconv.Itoa(cfg.Record.MaxSeconds))
 	s.formatProp.Set(cfg.Record.Format)
 	s.autoPost = cfg.Record.AutoPost
 	s.recAudio = cfg.Record.Audio
@@ -207,7 +204,7 @@ func (s *settingsUI) recordPanel() fluidui.Element {
 	return fluidui.FlexColumn(
 		s.groupTitle("录制参数"),
 		s.fieldRow("帧率 FPS", fluidui.Input().BindValue(s.fpsProp).Width(fluidui.Px(90)), "5–30，越高越流畅、文件越大"),
-		s.fieldRow("时长上限（秒）", fluidui.Input().BindValue(s.maxSecProp).Width(fluidui.Px(90)), "5–300"),
+		s.fieldRow("时长", fluidui.Text("不限时").FontSize(13), "磁盘缓存写入「保存」中的自动保存目录"),
 		s.fieldRow("默认格式", s.formatSelect(), "MP4 需要 ffmpeg 随程序提供"),
 		s.fieldRow("系统声音", fluidui.NewSwitch(fluidui.SwitchProps{
 			Checked:  s.recAudio,
@@ -399,9 +396,8 @@ func (s *settingsUI) save() error {
 	}
 
 	fps, errFps := strconv.Atoi(strings.TrimSpace(s.fpsProp.Get()))
-	maxSec, errMax := strconv.Atoi(strings.TrimSpace(s.maxSecProp.Get()))
 	clipMax, errClip := strconv.Atoi(strings.TrimSpace(s.clipMax.Get()))
-	for _, e := range []error{errFps, errMax, errClip} {
+	for _, e := range []error{errFps, errClip} {
 		if e != nil {
 			s.status.Set("数字字段格式不正确")
 			return e
@@ -414,7 +410,6 @@ func (s *settingsUI) save() error {
 		Record: config.RecordConfig{
 			FPS:        fps,
 			Format:     s.formatProp.Get(),
-			MaxSeconds: maxSec,
 			AutoPost:   s.autoPost,
 			FFmpegPath: strings.TrimSpace(s.ffmpegProp.Get()),
 			Audio:      s.recAudio,

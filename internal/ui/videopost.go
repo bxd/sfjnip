@@ -48,6 +48,7 @@ type videoPostUI struct {
 	selAnchor  float64 // pending 设为开始 mark awaiting 设为结束
 	hasAnchor  bool
 	thumbs     []*postThumb
+	thumbGen   atomic.Uint64 // bumped to cancel in-flight thumbnail generation
 	stripDirty atomic.Bool
 	playProp   *fluidui.Property[string]
 	timeProp   *fluidui.Property[string]
@@ -516,20 +517,78 @@ func (a *App) initVideoPost() error {
 	}
 	s.win = a.app.Window.NewFluidUIWindow(opts)
 	s.win.RegisterHook(events.Common.WindowClosing, func(ev *application.WindowEvent) {
-		s.stopPlay()
-		s.win.Hide()
+		s.closeEditor()
 		ev.Cancel()
 	})
 	a.vpost = s
 	return nil
 }
 
-func (s *videoPostUI) show(res *record.Result) {
+// stopPreview halts playback and kills the ffmpeg preview decoder so the
+// source file is no longer held open.
+func (s *videoPostUI) stopPreview() {
 	s.stopPlay()
 	if s.decoder != nil {
 		s.decoder.close()
 		s.decoder = nil
 	}
+}
+
+// discardTempSource deletes the temporary recording file once this editor no
+// longer shows it. Files opened from disk are never removed.
+func (s *videoPostUI) discardTempSource() {
+	if s.res == nil || !s.res.Temp || s.res.Path == "" {
+		return
+	}
+	path := s.res.Path
+	s.res.Path = ""
+	removeTempFile(path)
+}
+
+// closeEditor stops preview work, hides the window, and removes the
+// temporary recording it was showing (files opened from disk stay).
+func (s *videoPostUI) closeEditor() {
+	s.thumbGen.Add(1)
+	s.stopPreview()
+	s.discardTempSource()
+	s.win.Hide()
+}
+
+// closeEditorIfTemp closes the editor after a successful save when the source
+// was this session's temporary recording, leaving disk-opened videos open.
+func (s *videoPostUI) closeEditorIfTemp(savedPath string) {
+	if s.res == nil || !s.res.Temp {
+		return
+	}
+	if s.res.Path == savedPath {
+		s.res.Path = "" // saved onto the source path: keep it
+	}
+	s.closeEditor()
+}
+
+// removeTempFile deletes a temporary file, retrying briefly while a just
+// killed ffmpeg process releases its handle.
+func removeTempFile(path string) {
+	if path == "" {
+		return
+	}
+	go removeTempFileNow(path)
+}
+
+func removeTempFileNow(path string) {
+	for i := 0; i < 40; i++ {
+		err := os.Remove(path)
+		if err == nil || os.IsNotExist(err) {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func (s *videoPostUI) show(res *record.Result) {
+	s.thumbGen.Add(1)
+	s.stopPreview()
+	s.discardTempSource()
 	s.res = res
 	s.outFormat = res.Format
 	s.curT = 0
@@ -725,20 +784,32 @@ func (s *videoPostUI) stepFrame(delta float64) {
 
 // genThumbs fills the filmstrip in the background, one cell at a time.
 func (s *videoPostUI) genThumbs() {
-	total := s.res.Duration
+	if s.res == nil {
+		return
+	}
+	res := s.res
+	total := res.Duration
 	if total <= 0 {
 		return
 	}
+	token := s.thumbGen.Add(1)
+	frames := res.Frames
 	const cells = thumbCount
 	go func() {
 		for i := 0; i < cells; i++ {
+			if s.thumbGen.Load() != token {
+				return
+			}
 			t := total * (float64(i) + 0.5) / cells
 			var img *image.RGBA
-			if s.inMemoryFrames() {
-				img = s.frameFromMemory(t)
+			if len(frames) > 0 {
+				img = record.ExtractFrameAt(frames, t)
 			} else if s.app.ffmpegPath() != "" {
 				// Any container ffmpeg can read, not just recordings.
-				img = s.extractFrameFile(s.res.Path, t)
+				img = s.extractFrameFile(res.Path, t)
+			}
+			if s.thumbGen.Load() != token {
+				return
 			}
 			if img == nil {
 				continue
@@ -748,6 +819,9 @@ func (s *videoPostUI) genThumbs() {
 				continue
 			}
 			application.InvokeSync(func() {
+				if s.thumbGen.Load() != token {
+					return
+				}
 				s.thumbs = append(s.thumbs, &postThumb{bmp: bmp, t: t})
 				sort.Slice(s.thumbs, func(i, j int) bool { return s.thumbs[i].t < s.thumbs[j].t })
 				s.stripDirty.Store(true)
@@ -928,10 +1002,7 @@ func (s *videoPostUI) content() fluidui.Element {
 	footer := fluidui.FlexRow(
 		fluidui.Text("").BindText(s.statusProp).FontSize(12).Muted().Grow(1),
 		fluidui.Button("取消并丢弃").Variant(fluidui.Ghost).OnClick(func() {
-			if s.res != nil && s.res.Path != "" {
-				os.Remove(s.res.Path)
-			}
-			s.win.Hide()
+			s.closeEditor()
 		}),
 		fluidui.Button("保存到…").Variant(fluidui.Outline).OnClick(func() { s.process(true) }),
 		fluidui.Button("保存").Do(func() error { s.process(false); return nil }),
@@ -963,7 +1034,7 @@ func (s *videoPostUI) rightPanel() fluidui.Element {
 			fluidui.Text("").BindText(s.crfProp).FontSize(13).Weight(600),
 		).Align(fluidui.AlignCenter).Gap(8),
 		fluidui.NewSlider(fluidui.SliderProps{
-			Value: float64(s.qualityCRF), Min: 14, Max: 34, Step: 1,
+			Value: float64(s.qualityCRF), Min: 14, Max: 50, Step: 1,
 			OnChange: func(v float64) {
 				s.qualityCRF = int(v)
 				s.crfProp.Set(strconv.Itoa(int(v)))
@@ -1186,7 +1257,11 @@ func (s *videoPostUI) trimValues() (start, end float64, err error) {
 
 // extractFrameFile dumps one frame of a video file to a PNG via ffmpeg.
 func (s *videoPostUI) extractFrameFile(src string, seconds float64) *image.RGBA {
-	tmp := os.TempDir() + fmt.Sprintf("/fs-thumb-%d.png", time.Now().UnixNano())
+	dir := s.app.autoSaveDir()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil
+	}
+	tmp := filepath.Join(dir, fmt.Sprintf("sfjnip-thumb-%d.png", time.Now().UnixNano()))
 	defer os.Remove(tmp)
 	ff := s.app.ffmpegPath()
 	if ff == "" {
@@ -1281,7 +1356,7 @@ func (s *videoPostUI) process(askPath bool) {
 		switch {
 		case s.inMemoryFrames() && s.app.ffmpegPath() == "":
 			// No ffmpeg: frame-level GIF re-encode only.
-			outPath, perr = recordTempFile("gif")
+			outPath, perr = s.recordTempFile("gif")
 			if perr == nil {
 				perr = record.EncodeGIFIntervals(s.res.Frames, segPairs(keeps), fps, width, outPath)
 			}
@@ -1315,6 +1390,7 @@ func (s *videoPostUI) process(askPath bool) {
 					return
 				}
 				s.statusProp.Set("已保存：" + target)
+				s.closeEditorIfTemp(target)
 				return
 			}
 			dir := s.app.autoSaveDir()
@@ -1329,6 +1405,7 @@ func (s *videoPostUI) process(askPath bool) {
 				return
 			}
 			s.statusProp.Set("已保存：" + target)
+			s.closeEditorIfTemp(target)
 		})
 	}()
 }
@@ -1344,7 +1421,7 @@ func segPairs(keeps []seg) [][2]float64 {
 
 // ffmpegCopy trims a single interval without re-encoding (keyframe-aligned).
 func (s *videoPostUI) ffmpegCopy(k seg) (string, error) {
-	out, err := recordTempFile("mp4")
+	out, err := s.recordTempFile("mp4")
 	if err != nil {
 		return "", err
 	}
@@ -1361,7 +1438,7 @@ func (s *videoPostUI) ffmpegCopy(k seg) (string, error) {
 
 // ffmpegEncodeSegments re-encodes every kept interval and concatenates them.
 func (s *videoPostUI) ffmpegEncodeSegments(keeps []seg) (string, error) {
-	out, err := recordTempFile("mp4")
+	out, err := s.recordTempFile("mp4")
 	if err != nil {
 		return "", err
 	}
@@ -1372,7 +1449,7 @@ func (s *videoPostUI) ffmpegEncodeSegments(keeps []seg) (string, error) {
 	quality := []string{"-crf", strconv.Itoa(s.qualityCRF)}
 	var parts []string
 	for _, k := range keeps {
-		p, err := recordTempFile("mp4")
+		p, err := s.recordTempFile("mp4")
 		if err != nil {
 			return "", err
 		}
@@ -1388,7 +1465,7 @@ func (s *videoPostUI) ffmpegEncodeSegments(keeps []seg) (string, error) {
 		}
 		parts = append(parts, "file '"+filepath.ToSlash(p)+"'")
 	}
-	list, err := recordTempFile("txt")
+	list, err := s.recordTempFile("txt")
 	if err != nil {
 		return "", err
 	}
@@ -1406,7 +1483,7 @@ func (s *videoPostUI) ffmpegEncodeSegments(keeps []seg) (string, error) {
 
 // ffmpegGIFIntervals converts the kept intervals into one optimized GIF.
 func (s *videoPostUI) ffmpegGIFIntervals(keeps []seg, fps, width int) (string, error) {
-	out, err := recordTempFile("gif")
+	out, err := s.recordTempFile("gif")
 	if err != nil {
 		return "", err
 	}
@@ -1425,9 +1502,14 @@ func (s *videoPostUI) ffmpegGIFIntervals(keeps []seg, fps, width int) (string, e
 	return out, runFFmpegQuiet(ff, args)
 }
 
-// recordTempFile creates a unique temp output file.
-func recordTempFile(ext string) (string, error) {
-	f, err := os.CreateTemp("", "sfjnip-out-*."+ext)
+// recordTempFile creates a unique in-progress output file inside the
+// configured auto-save directory (the recording's cache directory).
+func (s *videoPostUI) recordTempFile(ext string) (string, error) {
+	dir := s.app.autoSaveDir()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(dir, "sfjnip-out-*."+ext)
 	if err != nil {
 		return "", err
 	}

@@ -213,6 +213,17 @@ func (a *App) Shutdown() {
 	if a.recorder != nil {
 		a.recorder.Cancel()
 	}
+	if a.vpost != nil {
+		a.vpost.thumbGen.Add(1)
+		if a.vpost.decoder != nil {
+			a.vpost.decoder.close()
+			a.vpost.decoder = nil
+		}
+		if a.vpost.res != nil && a.vpost.res.Temp && a.vpost.res.Path != "" {
+			removeTempFileNow(a.vpost.res.Path)
+			a.vpost.res.Path = ""
+		}
+	}
 }
 
 // hotkeyUIDebug appends to SFJNIP_HOTKEY_DEBUG; TEMPORARY diagnostics for
@@ -312,9 +323,9 @@ func (a *App) beginRecording(region capture.Rect) {
 		Region:     region,
 		FPS:        rc.FPS,
 		Format:     rc.Format,
-		MaxSeconds: rc.MaxSeconds,
 		FFmpeg:     ffmpeg.Resolve(rc.FFmpegPath),
 		Audio:      rc.Audio,
+		CacheDir:   a.autoSaveDir(),
 	})
 	if err != nil {
 		a.report(err)
@@ -329,21 +340,17 @@ func (a *App) beginRecording(region capture.Rect) {
 		actions.LocalRecordToggle: a.stopRecordingFromHotkey,
 		actions.LocalRecordCancel: a.cancelRecordingFromHotkey,
 	})
-	// Watchdog: stop at the time cap, on manual stop, or on cancel — exactly
-	// one finalize path per session.
+	// Watchdog: stop on manual stop — exactly one finalize path per session.
 	stopCh := a.recStop
 	go func() {
 		var res *record.Result
 		var err error
 		tick := time.NewTicker(250 * time.Millisecond)
 		defer tick.Stop()
-		capped := time.After(time.Duration(rc.MaxSeconds)*time.Second + time.Second)
 		stopping := false
 		for !stopping {
 			select {
 			case <-stopCh:
-				stopping = true
-			case <-capped:
 				stopping = true
 			case <-tick.C:
 				p := session.Progress()

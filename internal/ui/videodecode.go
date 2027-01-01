@@ -36,9 +36,10 @@ type seqDecoder struct {
 	ring []frameAt
 	slot chan struct{}
 
-	done    chan struct{}
-	closed  sync.Once
-	pumpErr error // set when the decode stream fails early
+	done     chan struct{}
+	closed   sync.Once
+	waitOnce sync.Once
+	pumpErr  error // set when the decode stream fails early
 }
 
 // syncBuffer is a small stderr sink that keeps the tail of ffmpeg output.
@@ -105,6 +106,7 @@ func newDecoder(ff string, res *record.Result, from float64) (*seqDecoder, error
 // closed by a seek/stop. The slot channel applies back-pressure so the ring
 // never grows past ringCap frames.
 func (d *seqDecoder) pump() {
+	defer d.wait()
 	step := 1 / d.fps
 	for {
 		select {
@@ -168,13 +170,21 @@ func (d *seqDecoder) popAny() (frameAt, bool) {
 	return f, true
 }
 
-// close kills the ffmpeg process; safe to call more than once.
+// wait reaps the ffmpeg process once, releasing the handles that would
+// otherwise keep the source video locked.
+func (d *seqDecoder) wait() {
+	d.waitOnce.Do(func() { d.cmd.Wait() })
+}
+
+// close kills the ffmpeg process and waits for it to exit; safe to call more
+// than once.
 func (d *seqDecoder) close() {
 	d.closed.Do(func() { close(d.done) })
 	if d.cmd.Process != nil {
 		d.cmd.Process.Kill()
 	}
 	d.pipe.Close()
+	d.wait()
 }
 
 // waitFrame blocks briefly for the next frame, used by the asynchronous
