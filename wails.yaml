@@ -1,14 +1,14 @@
 # yaml-language-server: $schema=https://v3.wails.io/schemas/wails.v3.json
 version: 3
 project:
-  name: FluidSnip
-  product_name: FluidSnip
-  identifier: com.fluidsnip.app
+  name: sfjnip
+  product_name: sfjnip
+  identifier: com.sfjnip.app
   version: 0.1.1
   binary_name: sfjnip
-  company: FluidSnip
-  description: Screenshot and annotation tool built with Wails3 FluidUI
-  copyright: © 2026, FluidSnip
+  company: sfjnip
+  description: sfjnip 截图工具
+  copyright: © 2026, sfjnip
   native: true
   icon: build/appicon.png
 frontend:

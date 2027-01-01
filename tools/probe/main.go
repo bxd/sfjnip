@@ -1,4 +1,4 @@
-// Command probe is a throwaway diagnostic helper for FluidSnip debugging.
+// Command probe is a throwaway diagnostic helper for sfjnip debugging.
 // It can inject keystrokes and mouse drags and report whether an app's
 // windows are hung. It is not part of the shipped application.
 package main
