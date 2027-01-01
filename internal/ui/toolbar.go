@@ -64,7 +64,7 @@ func overlayContent(c *captureCanvas, label *string) fluidui.Element {
 	el := fluidui.NewCustomElement(c, fluidui.CustomElementOptions{
 		Focusable:     true,
 		Accessibility: &fluidui.AccessibilityOptions{Role: fluidui.AccessibilityImage, Label: label},
-	}).WithFlex(fluidui.FlexStyle{Width: fluidui.Percent(100), Height: fluidui.Percent(100), NoShrink: true})
+	}).ID(overlayCanvas).WithFlex(fluidui.FlexStyle{Width: fluidui.Percent(100), Height: fluidui.Percent(100), NoShrink: true})
 	el.Widget.TextInputSource = &textSession{c: c}
 	return el
 }

@@ -4,7 +4,7 @@ project:
   name: FluidSnip
   product_name: FluidSnip
   identifier: com.fluidsnip.app
-  version: 0.1.0
+  version: 0.1.1
   binary_name: sfjnip
   company: FluidSnip
   description: Screenshot and annotation tool built with Wails3 FluidUI

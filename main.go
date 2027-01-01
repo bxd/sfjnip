@@ -16,6 +16,7 @@ import (
 	"fluidsnip/internal/clipboard"
 	"fluidsnip/internal/config"
 	"fluidsnip/internal/hotkey"
+	"fluidsnip/internal/keymod"
 	"fluidsnip/internal/ui"
 )
 
@@ -101,6 +102,7 @@ func main() {
 		Hotkeys:    hotkey.NewEngine(),
 		ClipReader: clipboard.NewReader(),
 		AutoStart:  autostart.New(),
+		KeyState:   &keymod.State{},
 		Config:     cfg,
 	})
 	if err != nil {

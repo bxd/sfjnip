@@ -57,6 +57,12 @@ type AutoStartService interface {
 	Set(bool) error
 }
 
+// KeyStateService reports modifier keys currently held, for gestures that check
+// modifiers without receiving a key event first.
+type KeyStateService interface {
+	CtrlAlt() bool
+}
+
 // Services collects the dependencies injected by the composition root.
 type Services struct {
 	Capture    Capturer
@@ -64,6 +70,7 @@ type Services struct {
 	Hotkeys    HotkeyController
 	ClipReader clipboardReader
 	AutoStart  AutoStartService
+	KeyState   KeyStateService
 	Config     config.Config
 }
 
@@ -79,7 +86,7 @@ type App struct {
 	svc      Services
 	cfg      config.Config
 	overlay  *overlayUI
-	pin      *pinUI
+	pins     *pinManager
 	settings *settingsUI
 	recBar   *recordBarUI
 	vpost    *videoPostUI
@@ -450,7 +457,7 @@ func (a *App) PinLast() {
 		a.report(errNoCapture)
 		return
 	}
-	a.pin.show(a.lastImage)
+	a.pins.show(a.lastImage)
 }
 
 // ShowSettings opens the settings window.
@@ -512,21 +519,42 @@ func (a *App) autoSave(img *image.RGBA) {
 	if !a.cfg.AutoSave.Enabled || img == nil {
 		return
 	}
+	if _, err := a.saveAutoPNG(img); err != nil {
+		a.report(err)
+	}
+}
+
+// saveAutoPNG writes img into the auto-save directory regardless of the
+// auto-save switch. Ctrl+S uses it to save even when automatic saving is off.
+func (a *App) saveAutoPNG(img *image.RGBA) (string, error) {
+	if img == nil {
+		return "", errors.New("没有可保存的图片")
+	}
 	dir := a.autoSaveDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		a.report(err)
-		return
+		return "", err
 	}
-	path := filepath.Join(dir, fmt.Sprintf("sfjnip-%s.png", time.Now().Format("20060102-150405")))
+	base := fmt.Sprintf("sfjnip-%s", time.Now().Format("20060102-150405"))
+	path := filepath.Join(dir, base+".png")
+	for i := 2; ; i++ {
+		if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		path = filepath.Join(dir, fmt.Sprintf("%s-%d.png", base, i))
+	}
 	f, err := os.Create(path)
 	if err != nil {
-		a.report(err)
-		return
+		return "", err
 	}
-	defer f.Close()
 	if err := png.Encode(f, img); err != nil {
-		a.report(err)
+		f.Close()
+		return "", err
 	}
+	if err := f.Close(); err != nil {
+		return "", err
+	}
+	log.Printf("sfjnip: 截图已保存 %s", path)
+	return path, nil
 }
 
 // applyConfig replaces the active config and refreshes everything that reads it.
@@ -631,6 +659,22 @@ func (o *overlayUI) finishSave() {
 	o.closed()
 }
 
+// finishAutoSave renders the annotation and saves it straight into the
+// auto-save directory, even when automatic saving is turned off.
+func (o *overlayUI) finishAutoSave() {
+	img, err := o.canvas.finished()
+	if err != nil {
+		o.app.report(err)
+		return
+	}
+	if _, err := o.app.saveAutoPNG(img); err != nil {
+		o.app.report(err)
+		return
+	}
+	o.app.lastImage = img
+	o.closed()
+}
+
 // finishPin renders the annotation and pins it to the screen.
 func (o *overlayUI) finishPin() {
 	img, err := o.canvas.finished()
@@ -640,7 +684,7 @@ func (o *overlayUI) finishPin() {
 	}
 	o.app.remember(img)
 	o.closed()
-	o.app.pin.show(img)
+	o.app.pins.show(img)
 }
 
 // endRecordMask removes the recording dim veil when a recording ends, if one

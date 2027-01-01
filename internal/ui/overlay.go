@@ -26,10 +26,15 @@ import (
 type overlayUI struct {
 	app        *App
 	win        *application.WebviewWindow
+	ui         *fluidui.UI
 	canvas     *captureCanvas
 	recordMode bool   // selection starts a recording instead of annotating
 	session    uint64 // bumped by begin/closed; a delayed hide only lands on its own session
 }
+
+// overlayCanvas is the canvas widget's ID; begin focuses it so keys reach the
+// canvas even before the pointer has touched it (full-screen captures).
+const overlayCanvas = "overlay-canvas"
 
 type capturePhase int
 
@@ -150,7 +155,9 @@ func (a *App) initOverlay() error {
 	opts.ContentProtectionEnabled = true
 	opts.Content = window.Content(func() fluidui.Element {
 		return overlayContent(c, &label)
-	})
+	}, window.WithView(func(v *window.View) {
+		o.ui = v.UI
+	}))
 	o.win = a.app.Window.NewFluidUIWindow(opts)
 	o.win.RegisterHook(events.Common.WindowClosing, func(ev *application.WindowEvent) {
 		o.win.Hide()
@@ -219,6 +226,9 @@ func (o *overlayUI) begin(full *image.RGBA, bounds capture.Rect, scale float64, 
 		Height: int(math.Round(float64(bounds.H) / scale)),
 	})
 	o.win.Show().Focus()
+	if o.ui != nil {
+		_ = o.ui.Focus(overlayCanvas)
+	}
 }
 
 // enterAnnotate crops the region from the frozen desktop and enables tools.

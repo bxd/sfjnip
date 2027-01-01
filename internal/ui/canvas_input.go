@@ -66,8 +66,12 @@ func (c *captureCanvas) handleKey(ctx fluidui.CustomElementContext, e fluidui.Cu
 	mods := toHotkeyMods(e.Modifiers)
 	detectDebugLog("handleKey: key=%q mods=%v phase=%v edit=%v", key, mods, c.phase, c.edit != nil)
 
-	// Text editing captures most keys first.
+	// Text editing captures most keys first. Output shortcuts still work: any
+	// open draft is committed before the image leaves the editor.
 	if c.edit != nil {
+		if c.outputShortcut(ctx, key, mods) {
+			return true
+		}
 		switch key {
 		case "backspace":
 			if r := []rune(c.edit.text); len(r) > 0 {
@@ -135,6 +139,9 @@ func (c *captureCanvas) handleKey(ctx fluidui.CustomElementContext, e fluidui.Cu
 
 	// Font panel navigation.
 	if c.fontOpen {
+		if c.outputShortcut(ctx, key, mods) {
+			return true
+		}
 		switch key {
 		case "escape":
 			c.fontOpen = false
@@ -188,13 +195,40 @@ func (c *captureCanvas) handleKey(ctx fluidui.CustomElementContext, e fluidui.Cu
 		c.app.finishCopy()
 		return true
 	case hotkey.MatchesCombo(c.local["out.save"], key, mods):
-		c.app.finishSave()
+		c.app.finishAutoSave()
 		return true
 	case hotkey.MatchesCombo(c.local["out.pin"], key, mods):
 		c.app.finishPin()
 		return true
 	}
 	return false
+}
+
+// outputShortcut reports whether key is an output binding (copy/save/pin) and
+// runs it, committing an open text draft and closing the font panel first so
+// the image that leaves the editor holds what is on screen.
+func (c *captureCanvas) outputShortcut(ctx fluidui.CustomElementContext, key string, mods hotkey.Modifiers) bool {
+	var run func()
+	switch {
+	case hotkey.MatchesCombo(c.local["out.copy"], key, mods):
+		run = c.app.finishCopy
+	case hotkey.MatchesCombo(c.local["out.save"], key, mods):
+		run = c.app.finishAutoSave
+	case hotkey.MatchesCombo(c.local["out.pin"], key, mods):
+		run = c.app.finishPin
+	default:
+		return false
+	}
+	if c.edit != nil {
+		c.commitText()
+		ctx.Invalidate()
+	}
+	if c.fontOpen {
+		c.fontOpen = false
+		ctx.Invalidate()
+	}
+	run()
+	return true
 }
 
 func (c *captureCanvas) handleTextInput(text string) bool {
