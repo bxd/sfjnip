@@ -66,9 +66,12 @@ type winMsg struct {
 	PtY     int32
 }
 
-// sessionBinding is one temporary single-combo shortcut active only while
-// set (e.g. "stop recording"). Matching requires the held modifiers to be
-// exactly the binding's, mirroring local-shortcut semantics.
+// sessionBindings is the current set of temporary single-combo shortcuts
+// active only while installed (e.g. recording start/stop and cancel).
+type sessionBindings struct {
+	list []sessionBinding
+}
+
 type sessionBinding struct {
 	key  string
 	mods Modifiers
@@ -89,7 +92,7 @@ var modVKs = map[uint32]Modifiers{
 // message loop, as required by Windows for low-level global hooks.
 type platformHook struct {
 	matcher    atomic.Pointer[Matcher]
-	session    atomic.Pointer[sessionBinding]
+	session    atomic.Pointer[sessionBindings]
 	events     chan<- actions.ID
 	hookHandle uintptr
 	threadID   uint32
@@ -182,11 +185,17 @@ func (h *platformHook) proc(nCode int32, wParam uintptr, lParam uintptr) uintptr
 	if key == "" {
 		return h.callNext(nCode, wParam, lParam)
 	}
-	// A session binding (e.g. stop-recording) outranks the global matcher and
-	// swallows the key so the focused app does not also act on it.
-	if sb := h.session.Load(); sb != nil && down && key == sb.key && h.held == sb.mods {
-		go sb.fn()
-		return 1
+	// Session bindings (recording start/stop and cancel) outrank the global
+	// matcher and swallow the key so the focused app does not also act on it.
+	// Matching requires the held modifiers to be exactly the binding's,
+	// mirroring local-shortcut semantics.
+	if set := h.session.Load(); set != nil && down {
+		for _, sb := range set.list {
+			if key == sb.key && h.held == sb.mods {
+				go sb.fn()
+				return 1
+			}
+		}
 	}
 	action, suppress := h.matcher.Load().Process(Event{Key: key, Mods: h.held, Down: down}, nowTime())
 	if action != "" || suppress {
@@ -213,7 +222,13 @@ func (h *platformHook) callNext(nCode int32, wParam uintptr, lParam uintptr) uin
 
 func (h *platformHook) setMatcher(m *Matcher) { h.matcher.Store(m) }
 
-func (h *platformHook) setSession(sb *sessionBinding) { h.session.Store(sb) }
+func (h *platformHook) setSession(list []sessionBinding) {
+	if len(list) == 0 {
+		h.session.Store(nil)
+		return
+	}
+	h.session.Store(&sessionBindings{list: list})
+}
 
 func (h *platformHook) Stop() {
 	if h.threadID == 0 {

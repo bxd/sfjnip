@@ -4,7 +4,7 @@ project:
   name: sfjnip
   product_name: sfjnip
   identifier: com.sfjnip.app
-  version: 0.1.1
+  version: 0.1.2
   binary_name: sfjnip
   company: sfjnip
   description: sfjnip 截图工具

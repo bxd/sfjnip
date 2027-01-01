@@ -47,7 +47,7 @@ type ClipboardWriter interface {
 type HotkeyController interface {
 	Start(map[actions.ID]string, func(actions.ID)) error
 	Reload(map[actions.ID]string) error
-	SetSessionBinding(binding string, fn func()) error
+	SetSessionBindings(map[string]func()) error
 	Stop()
 }
 
@@ -63,6 +63,16 @@ type KeyStateService interface {
 	CtrlAlt() bool
 }
 
+// WindowController controls native window properties the recording overlay
+// needs to stay out of the way of the windows behind it.
+type WindowController interface {
+	SetNoActivate(hwnd uintptr, on bool)
+	Foreground() uintptr
+	RestoreForeground(hwnd uintptr)
+	CursorPos() (int, int)
+	LeftDown() bool
+}
+
 // Services collects the dependencies injected by the composition root.
 type Services struct {
 	Capture    Capturer
@@ -71,6 +81,7 @@ type Services struct {
 	ClipReader clipboardReader
 	AutoStart  AutoStartService
 	KeyState   KeyStateService
+	Window     WindowController
 	Config     config.Config
 }
 
@@ -312,13 +323,12 @@ func (a *App) beginRecording(region capture.Rect) {
 	a.recorder = session
 	a.recStop = make(chan struct{})
 	a.recBarUI().show(region)
-	// While recording, the configured local toggle (开始/结束录制) stops the
-	// session from anywhere — it is cleared when the recording ends.
-	if bind := a.cfg.LocalHotkeys[actions.LocalRecordToggle]; bind != "" {
-		if err := a.svc.Hotkeys.SetSessionBinding(bind, a.stopRecording); err != nil {
-			a.report(err)
-		}
-	}
+	// While recording the toggle stops the session and cancel discards it,
+	// from any focused window; both are cleared when the recording ends.
+	a.bindSessionHotkeys(map[actions.LocalID]func(){
+		actions.LocalRecordToggle: a.stopRecordingFromHotkey,
+		actions.LocalRecordCancel: a.cancelRecordingFromHotkey,
+	})
 	// Watchdog: stop at the time cap, on manual stop, or on cancel — exactly
 	// one finalize path per session.
 	stopCh := a.recStop
@@ -371,9 +381,74 @@ func (a *App) cancelRecording() {
 	a.endRecordMask()
 }
 
-// clearSessionBinding removes the recording-toggle hotkey (no-op when idle).
+// bindSessionHotkeys installs the given local bindings as temporary global
+// hotkeys and clears any earlier ones. Nil or unbound actions are skipped.
+func (a *App) bindSessionHotkeys(bindings map[actions.LocalID]func()) {
+	if a.svc.Hotkeys == nil {
+		return
+	}
+	raw := make(map[string]func(), len(bindings))
+	for id, fn := range bindings {
+		bind := strings.TrimSpace(a.cfg.LocalHotkeys[id])
+		if bind != "" && fn != nil {
+			raw[bind] = fn
+		}
+	}
+	if err := a.svc.Hotkeys.SetSessionBindings(raw); err != nil {
+		a.report(err)
+	}
+}
+
+// bindRecordAdjustHotkeys makes the recording toggle start the recording and
+// the cancel key dismiss the region-adjust overlay from anywhere.
+func (a *App) bindRecordAdjustHotkeys() {
+	a.bindSessionHotkeys(map[actions.LocalID]func(){
+		actions.LocalRecordToggle: a.startRecordingFromHotkey,
+		actions.LocalRecordCancel: a.cancelRecordingFromHotkey,
+	})
+}
+
+// startRecordingFromHotkey starts the pending recording from the region
+// adjust phase. Runs on the hotkey goroutine.
+func (a *App) startRecordingFromHotkey() {
+	application.InvokeSync(func() {
+		if o := a.overlay; o != nil && o.canvas.phase == phaseRecord {
+			o.confirmSelection(o.canvas.region)
+		}
+	})
+}
+
+// stopRecordingFromHotkey finalizes the active recording.
+func (a *App) stopRecordingFromHotkey() {
+	application.InvokeSync(a.stopRecording)
+}
+
+// cancelRecordingFromHotkey cancels either the pending region recording or
+// the active one, whichever is in progress.
+func (a *App) cancelRecordingFromHotkey() {
+	application.InvokeSync(func() {
+		if o := a.overlay; o != nil {
+			if o.canvas.phase == phaseRecord {
+				o.cancel()
+				return
+			}
+			if o.canvas.phase == phaseRecording {
+				a.cancelRecording()
+				return
+			}
+		}
+		if a.recorder != nil {
+			a.cancelRecording()
+		}
+	})
+}
+
+// clearSessionBinding removes the temporary recording hotkeys (no-op when idle).
 func (a *App) clearSessionBinding() {
-	if err := a.svc.Hotkeys.SetSessionBinding("", nil); err != nil {
+	if a.svc.Hotkeys == nil {
+		return
+	}
+	if err := a.svc.Hotkeys.SetSessionBindings(nil); err != nil {
 		a.report(err)
 	}
 }

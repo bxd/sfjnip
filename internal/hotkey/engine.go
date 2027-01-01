@@ -2,6 +2,7 @@ package hotkey
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -115,19 +116,22 @@ func (e *Engine) Stop() {
 	}
 }
 
-// SetSessionBinding installs one single-combo binding that lives only while
-// it is set (an empty string clears it). It is meant for in-session
-// shortcuts — e.g. "stop the current recording" — that must work no matter
-// which window has focus, without becoming a permanent global hotkey. fn
-// runs on its own goroutine; it must not touch the UI directly.
-func (e *Engine) SetSessionBinding(binding string, fn func()) error {
+// SetSessionBindings installs temporary single-combo bindings that live only
+// while set (for example start/stop and cancel for the recording overlay).
+// Each must be one key combination; an empty or nil map clears them. The
+// callbacks run on their own goroutines and must not touch the UI directly.
+func (e *Engine) SetSessionBindings(bindings map[string]func()) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.hook == nil {
 		return fmt.Errorf("热键引擎未启动")
 	}
-	var sb *sessionBinding
-	if binding != "" {
+	var list []sessionBinding
+	for binding, fn := range bindings {
+		binding = strings.TrimSpace(binding)
+		if binding == "" || fn == nil {
+			continue
+		}
 		seq, err := Parse(binding)
 		if err != nil {
 			return fmt.Errorf("%w", err)
@@ -135,8 +139,8 @@ func (e *Engine) SetSessionBinding(binding string, fn func()) error {
 		if len(seq) != 1 {
 			return fmt.Errorf("会话热键只能是单个组合键")
 		}
-		sb = &sessionBinding{key: seq[0].Key, mods: seq[0].Mods, fn: fn}
+		list = append(list, sessionBinding{key: seq[0].Key, mods: seq[0].Mods, fn: fn})
 	}
-	e.hook.setSession(sb)
+	e.hook.setSession(list)
 	return nil
 }

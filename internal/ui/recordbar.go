@@ -77,7 +77,20 @@ func (b *recordBarUI) show(region capture.Rect) {
 	b.info = fmt.Sprintf("%d×%d · %dfps", region.W, region.H, b.app.cfg.Record.FPS)
 	b.infoProp.Set(b.info)
 	b.win.SetBounds(application.Rect{X: x, Y: y, Width: barW, Height: barH})
-	b.win.Show().Focus()
+	// Never take keyboard focus from the application being recorded: the bar
+	// is click-only, and the foreground window stays where the user left it.
+	if wc := b.app.svc.Window; wc != nil {
+		if hwnd := uintptr(b.win.NativeWindow()); hwnd != 0 {
+			wc.SetNoActivate(hwnd, true)
+		}
+		prev := wc.Foreground()
+		b.win.Show()
+		if prev != 0 {
+			wc.RestoreForeground(prev)
+		}
+		return
+	}
+	b.win.Show()
 }
 
 func (b *recordBarUI) hide() {

@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"math"
 	"runtime/debug"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -30,6 +31,13 @@ type overlayUI struct {
 	canvas     *captureCanvas
 	recordMode bool   // selection starts a recording instead of annotating
 	session    uint64 // bumped by begin/closed; a delayed hide only lands on its own session
+
+	// Record flow: the app that had focus before the overlay appeared; the
+	// adjust/recording overlay stays click-through and never steals focus.
+	prevForeground uintptr
+	pollStop       chan struct{}
+	pollMu         sync.Mutex
+	pollZone       fluidui.Rect // region in canvas-logical coordinates
 }
 
 // overlayCanvas is the canvas widget's ID; begin focuses it so keys reach the
@@ -176,6 +184,20 @@ func (o *overlayUI) begin(full *image.RGBA, bounds capture.Rect, scale float64, 
 	}
 	o.recordMode = record
 	o.session++
+	o.stopHandlePoll()
+	o.win.SetIgnoreMouseEvents(false)
+	if wc := o.app.svc.Window; wc != nil {
+		if hwnd := uintptr(o.win.NativeWindow()); hwnd != 0 {
+			wc.SetNoActivate(hwnd, false)
+		}
+		if record {
+			o.prevForeground = wc.Foreground()
+		} else {
+			o.prevForeground = 0
+		}
+	} else {
+		o.prevForeground = 0
+	}
 	o.canvas.invalidated.Store(0) // a new session owns the renderer again
 	bmp, err := fluidui.NewBitmap(full)
 	if err != nil {
@@ -188,7 +210,6 @@ func (o *overlayUI) begin(full *image.RGBA, bounds capture.Rect, scale float64, 
 	c.bounds = bounds
 	c.scale = scale
 	c.local = localBindings(o.app.cfg.LocalHotkeys)
-	o.win.SetIgnoreMouseEvents(false)
 	c.resetEdit()
 	c.fontOpen = false
 	c.redoStack = nil
@@ -253,13 +274,18 @@ func (o *overlayUI) enterRecording(region image.Rectangle, rc capture.Rect) {
 	c.erasing = false
 	c.handle = handleNone
 	c.dirty.Store(true)
+	o.stopHandlePoll()
 	o.win.SetIgnoreMouseEvents(true)
+	if wc := o.app.svc.Window; wc != nil {
+		if hwnd := uintptr(o.win.NativeWindow()); hwnd != 0 {
+			wc.SetNoActivate(hwnd, true)
+		}
+	}
 	o.app.beginRecording(rc)
 }
 
 // endRecording removes the dimming mask after the recording finishes or is cancelled.
 func (o *overlayUI) endRecording() {
-	o.win.SetIgnoreMouseEvents(false)
 	o.closed()
 }
 
@@ -286,7 +312,19 @@ func (o *overlayUI) closed() {
 	o.session++
 	session := o.session
 	c := o.canvas
-	o.win.SetIgnoreMouseEvents(false)
+	o.stopHandlePoll()
+	if wc := o.app.svc.Window; wc != nil {
+		if hwnd := uintptr(o.win.NativeWindow()); hwnd != 0 && o.prevForeground != 0 && wc.Foreground() == hwnd {
+			wc.RestoreForeground(o.prevForeground)
+		}
+	}
+	o.prevForeground = 0
+	if o.recordMode {
+		o.app.clearSessionBinding()
+	}
+	// Stay click-through while the delayed hide waits for the renderer to
+	// drop its caches, so the overlay never blocks the desktop in between.
+	o.win.SetIgnoreMouseEvents(true)
 	c.release()
 	// Have the render thread drop the backend's derived caches (retained
 	// frames, uploaded bitmaps, glyph pages) on its next update; it runs on
@@ -336,6 +374,67 @@ func trimWorkingSet() {
 		Call(uintptr(h), ^uintptr(0), ^uintptr(0))
 }
 
+// stopHandlePoll ends the record-adjust pointer poll.
+func (o *overlayUI) stopHandlePoll() {
+	if o.pollStop != nil {
+		close(o.pollStop)
+		o.pollStop = nil
+	}
+}
+
+// setPollZone records the current region rect (logical canvas coordinates)
+// for the handle-hover poll.
+func (o *overlayUI) setPollZone(zone fluidui.Rect) {
+	o.pollMu.Lock()
+	o.pollZone = zone
+	o.pollMu.Unlock()
+}
+
+// startHandlePoll keeps the record-adjust overlay click-through to the windows
+// behind it except while the pointer is near a resize handle, where the
+// overlay takes the pointer again so the region can still be dragged.
+func (o *overlayUI) startHandlePoll() {
+	o.stopHandlePoll()
+	o.win.SetIgnoreMouseEvents(true)
+	wc := o.app.svc.Window
+	if wc == nil {
+		return
+	}
+	stop := make(chan struct{})
+	o.pollStop = stop
+	bounds := o.canvas.bounds
+	scale := o.canvas.scale
+	go func() {
+		ticker := time.NewTicker(16 * time.Millisecond)
+		defer ticker.Stop()
+		interactive := false
+		for {
+			select {
+			case <-stop:
+				return
+			case <-ticker.C:
+			}
+			cx, cy := wc.CursorPos()
+			o.pollMu.Lock()
+			zone := o.pollZone
+			o.pollMu.Unlock()
+			x := float64(cx-bounds.X) / scale
+			y := float64(cy-bounds.Y) / scale
+			hit := regionHandleAt(zone, x, y) != handleNone
+			switch {
+			case interactive:
+				if !hit && !wc.LeftDown() {
+					interactive = false
+					o.win.SetIgnoreMouseEvents(true)
+				}
+			case hit && !wc.LeftDown():
+				interactive = true
+				o.win.SetIgnoreMouseEvents(false)
+			}
+		}
+	}()
+}
+
 // enterRecordAdjust shows the chosen region with resize handles and waits
 // for the user to start the recording (toggle hotkey, Enter or double click).
 func (c *captureCanvas) enterRecordAdjust() {
@@ -346,6 +445,18 @@ func (c *captureCanvas) enterRecordAdjust() {
 	c.redoStack = nil
 	c.dragging = false
 	c.handle = handleNone
+	o := c.app
+	o.setPollZone(c.regionRect())
+	if wc := o.app.svc.Window; wc != nil {
+		if hwnd := uintptr(o.win.NativeWindow()); hwnd != 0 {
+			wc.SetNoActivate(hwnd, true)
+		}
+		if o.prevForeground != 0 {
+			wc.RestoreForeground(o.prevForeground)
+		}
+	}
+	o.startHandlePoll()
+	o.app.bindRecordAdjustHotkeys()
 	c.dirty.Store(true)
 }
 
@@ -572,8 +683,9 @@ func (c *captureCanvas) paintRecordAdjust(r *fluidui.Renderer, b fluidui.Rect) {
 	r.Fill(labelRect, 4, tooltipBack)
 	r.Text(labelRect.Inset(4), fmt.Sprintf("%d x %d", w, h), 12, 500, tooltipText, false)
 
-	hint := fmt.Sprintf("拖动边框调整区域 · %s 开始录制 · Esc 取消", c.shortcut("record.toggle"))
-	hintRect := fluidui.Rect{X: rect.X, Y: rect.Y + rect.H + 8, W: 340, H: 24}
+	hint := fmt.Sprintf("拖动边框调整区域 · %s 开始录制 · %s 取消",
+		c.shortcut("record.toggle"), c.shortcut("record.cancel"))
+	hintRect := fluidui.Rect{X: rect.X, Y: rect.Y + rect.H + 8, W: 420, H: 24}
 	if hintRect.Y+hintRect.H > b.Y+b.H-4 {
 		hintRect.Y = rect.Y - 32
 	}

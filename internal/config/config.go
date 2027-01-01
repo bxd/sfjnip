@@ -73,7 +73,8 @@ func Default() Config {
 			actions.LocalRedo:         "ctrl+y",
 			actions.LocalConfirm:      "enter",
 			actions.LocalCancel:       "escape",
-			actions.LocalRecordToggle: "enter",
+			actions.LocalRecordToggle: "win+alt+x",
+			actions.LocalRecordCancel: "win+esc",
 			actions.LocalCopy:         "ctrl+c",
 			actions.LocalSave:         "ctrl+s",
 			actions.LocalPin:          "ctrl+shift+p",
@@ -173,6 +174,12 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	cfg.Normalize()
+	// The recording toggle used to default to plain Enter, which is too
+	// common while recording another application. Upgrade configs that still
+	// hold that old default; a deliberate custom binding is left alone.
+	if cfg.LocalHotkeys[actions.LocalRecordToggle] == "enter" {
+		cfg.LocalHotkeys[actions.LocalRecordToggle] = Default().LocalHotkeys[actions.LocalRecordToggle]
+	}
 	return cfg, nil
 }
 

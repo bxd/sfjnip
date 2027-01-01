@@ -18,6 +18,7 @@ import (
 	"fluidsnip/internal/hotkey"
 	"fluidsnip/internal/keymod"
 	"fluidsnip/internal/ui"
+	"fluidsnip/internal/winctl"
 )
 
 // memProbe logs Go-heap vs runtime-sys every two seconds when
@@ -103,6 +104,7 @@ func main() {
 		ClipReader: clipboard.NewReader(),
 		AutoStart:  autostart.New(),
 		KeyState:   &keymod.State{},
+		Window:     &winctl.Controller{},
 		Config:     cfg,
 	})
 	if err != nil {

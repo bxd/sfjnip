@@ -59,6 +59,7 @@ const (
 	LocalConfirm      LocalID = "flow.confirm"
 	LocalCancel       LocalID = "flow.cancel"
 	LocalRecordToggle LocalID = "record.toggle"
+	LocalRecordCancel LocalID = "record.cancel"
 	LocalCopy         LocalID = "out.copy"
 	LocalSave         LocalID = "out.save"
 	LocalPin          LocalID = "out.pin"
@@ -69,7 +70,7 @@ var AllLocal = []LocalID{
 	LocalToolRect, LocalToolEllipse, LocalToolArrow, LocalToolText, LocalToolMosaic,
 	LocalUndo, LocalRedo,
 	LocalConfirm, LocalCancel,
-	LocalRecordToggle,
+	LocalRecordToggle, LocalRecordCancel,
 	LocalCopy, LocalSave, LocalPin,
 }
 
@@ -96,6 +97,8 @@ func (id LocalID) Label() string {
 		return "取消截图"
 	case LocalRecordToggle:
 		return "开始/结束录制"
+	case LocalRecordCancel:
+		return "取消录制"
 	case LocalCopy:
 		return "复制到剪贴板"
 	case LocalSave:
@@ -130,6 +133,8 @@ func (id LocalID) Hint() string {
 		return "放弃本次截图"
 	case LocalRecordToggle:
 		return "录制区域调整阶段按它开始录制；录制中再按一次结束录制"
+	case LocalRecordCancel:
+		return "录制区域调整或录制过程中取消并丢弃本次录制"
 	case LocalCopy:
 		return "应用标注并复制到剪贴板"
 	case LocalSave:

@@ -107,24 +107,24 @@ func (c *captureCanvas) handleKey(ctx fluidui.CustomElementContext, e fluidui.Cu
 	if c.phase != phaseAnnotate {
 		if c.phase == phaseRecording {
 			switch {
-			case hotkey.MatchesCombo(c.local["record.toggle"], key, mods),
-				hotkey.MatchesCombo(c.local["flow.confirm"], key, mods):
+			case hotkey.MatchesCombo(c.local["record.toggle"], key, mods):
 				c.app.app.stopRecording()
 				return true
-			case hotkey.MatchesCombo(c.local["flow.cancel"], key, mods), key == "escape":
+			case hotkey.MatchesCombo(c.local["record.cancel"], key, mods),
+				hotkey.MatchesCombo(c.local["flow.cancel"], key, mods), key == "escape":
 				c.app.app.cancelRecording()
 				return true
 			}
 			return false
 		}
 		if c.phase == phaseRecord {
-			// Recording region adjust: toggle/confirm starts, cancel aborts.
+			// Recording region adjust: toggle starts, record cancel aborts.
 			switch {
-			case hotkey.MatchesCombo(c.local["record.toggle"], key, mods),
-				hotkey.MatchesCombo(c.local["flow.confirm"], key, mods):
+			case hotkey.MatchesCombo(c.local["record.toggle"], key, mods):
 				c.app.confirmSelection(c.region)
 				return true
-			case hotkey.MatchesCombo(c.local["flow.cancel"], key, mods), key == "escape":
+			case hotkey.MatchesCombo(c.local["record.cancel"], key, mods),
+				hotkey.MatchesCombo(c.local["flow.cancel"], key, mods), key == "escape":
 				c.app.cancel()
 				return true
 			}
@@ -652,7 +652,12 @@ func (c *captureCanvas) handleAt(x, y float64) handleKind {
 	if c.phase != phaseAnnotate && c.phase != phaseRecord {
 		return handleNone
 	}
-	r := c.regionRect()
+	return regionHandleAt(c.regionRect(), x, y)
+}
+
+// regionHandleAt maps a logical canvas point to the nearest resize handle zone
+// of rect. Shared by pointer handling and the record-adjust click-through poll.
+func regionHandleAt(r fluidui.Rect, x, y float64) handleKind {
 	const m = handleSizeLogical
 	type zone struct {
 		h    handleKind
@@ -740,6 +745,9 @@ func (c *captureCanvas) applyResize(phys image.Point) {
 	}
 	if r != c.region {
 		c.region = r
+		if c.phase == phaseRecord {
+			c.app.setPollZone(c.regionRect())
+		}
 		if c.doc != nil {
 			// The revealed screenshot area changes: re-crop and re-render.
 			base := annotate.Crop(c.full, c.region)
